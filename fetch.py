@@ -45,7 +45,11 @@ def parse_excel(b):
     tables = {"decide": {}, "extend": {}, "reason": {}}
     for sh, raw in pd.read_excel(io.BytesIO(b), sheet_name=None, header=None, dtype=object).items():
         top = unicodedata.normalize("NFKC", str(sh) + " " + " ".join(str(x) for x in raw.iloc[:6].fillna("").values.ravel()))
-        kind = "extend" if "延長" in top else ("reason" if "不開示理由" in top or "理由" in top else ("decide" if "開示決定" in top else None))
+        sn = unicodedata.normalize("NFKC", str(sh))
+        kind = ("extend" if "延長" in sn else "reason" if "不開示理由" in sn else "decide" if "決定" in sn else None)
+        if kind is None and not re.search(r"請求|審査|裁決|答申|手数料|照会|内訳|表紙", sn):
+            t2 = top[:120]
+            kind = "extend" if "延長手続" in t2 else ("reason" if "不開示理由" in t2 else ("decide" if "開示決定等の件数" in t2 else None))
         if not kind:
             continue
         for _, r in raw.iterrows():
@@ -111,13 +115,15 @@ def year_rows(y, tables):
     rows = {}
     bad = 0
     for name, v in tables["decide"].items():
+        # 列：開示決定等の件数, 開示決定(小計), 全部開示, 一部開示, （うち公益裁量開示）, （うち開示実施の申出なし）, 不開示決定
         if len(v) == 7:
             total, sub, full, part, pub, noreq, ref = v
-            ok = (full + part + pub == sub) and (sub + noreq + ref == total)
+            pub = 0                                   # 「うち」数なので足さない
+            ok = (full + part == sub) and (sub + ref == total)
         elif len(v) == 6:
             total, sub, full, part, noreq, ref = v
             pub = 0
-            ok = (full + part == sub) and (sub + noreq + ref == total)
+            ok = (full + part == sub) and (sub + ref == total)
         else:
             ok = False
         if not ok or total <= 0:
@@ -217,8 +223,13 @@ def run():
                                           {"label": "読み込んだ年度", "label_en": "Years", "value": len(ys), "unit": "年度"}], "sources": src}
     if tot:
         k = rate(tot["part"] + tot["refuse"], tot["total"])
-        meta["headline"] = "%sの国への情報公開請求で、全部をそのまま見せたのは%.1f%%。%.1f%%は一部または全部が黒塗り・不開示でした。" % (
-            fy(last), rate(tot["full"], tot["total"]) * 100, k * 100)
+        mo = rows.get("法務省")
+        ex = ""
+        if mo and tot["total"] - mo["total"] > 0:
+            ex = "（請求の%.0f%%を占める法務省（登記関係が中心）を除くと、全部開示は%.1f%%）" % (
+                mo["total"] / tot["total"] * 100, (tot["full"] - mo["full"]) / (tot["total"] - mo["total"]) * 100)
+        meta["headline"] = "%sの国への情報公開請求で、全部をそのまま見せたのは%.1f%%。%.1f%%は一部または全部が黒塗り・不開示でした%s。" % (
+            fy(last), rate(tot["full"], tot["total"]) * 100, k * 100, ex)
         meta["headline_en"] = "Only %.1f%% of FOI decisions were full disclosure; %.1f%% were redacted or refused." % (rate(tot["full"], tot["total"]) * 100, k * 100)
     search = [{"n": r["agency"], "s": fy(last), "k": [["黒塗り率", "%.1f%%" % (r["kuro"] * 100)], ["不開示率", "%.1f%%" % (r["refuse"] * 100)]]} for r in out]
     oc.write(meta, R, search=search)
