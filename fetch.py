@@ -21,18 +21,51 @@ def year_pages():
             out.append((y, u))
     # 一覧から見つからない最近の年度は URL の規則（kekka_rXX.html）で補う
     have = {y for y, _ in out}
-    for r in range(5, 12):
+    import datetime as _dt
+    for r in range(5, _dt.date.today().year - 2018):
         if 2018 + r not in have:
             out.append((2018 + r, "https://www.soumu.go.jp/main_sosiki/gyoukan/kanri/jyohokokai/kekka_r%02d.html" % r))
     return sorted(set(out))
 
 
-def breakdown_pdf(page):
-    an = oc.anchors(page, r"\.pdf$")
-    for u, text, before in an:
-        if "行政機関別内訳表" in text + before[-30:] and "独立行政法人" not in text:
-            return u
+def breakdown_file(page):
+    """行政機関別内訳表。Excel（機械可読性向上版を優先）があればそれ、なければPDF。"""
+    an = oc.anchors(page, r"\.(xlsx?|pdf)$")
+    hit = [(u, t) for u, t, b in an if "行政機関別内訳表" in t and "独立行政法人" not in t]
+    for pref in (r"機械可読.*\.xlsx?$", r"\.xlsx?$", r"\.pdf$"):
+        for u, t in hit:
+            if re.search(pref, t + u):
+                return u
     return None
+
+
+def parse_excel(b):
+    """Excel版：シートごとに表の種類を見分け、『機関名＋数字の並び』を取り出す。"""
+    import pandas as pd
+    tables = {"decide": {}, "extend": {}, "reason": {}}
+    for sh, raw in pd.read_excel(io.BytesIO(b), sheet_name=None, header=None, dtype=object).items():
+        top = unicodedata.normalize("NFKC", str(sh) + " " + " ".join(str(x) for x in raw.iloc[:6].fillna("").values.ravel()))
+        kind = "extend" if "延長" in top else ("reason" if "不開示理由" in top or "理由" in top else ("decide" if "開示決定" in top else None))
+        if not kind:
+            continue
+        for _, r in raw.iterrows():
+            cells = [x for x in r.tolist() if not (isinstance(x, float) and x != x) and str(x).strip() != ""]
+            if not cells:
+                continue
+            name = re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(cells[0])))
+            if re.fullmatch(r"[\d.,\-－―]+", name) or re.search(r"行政機関名|件数|区分|期限|年度", name):
+                continue
+            vals = []
+            for x in cells[1:]:
+                t = unicodedata.normalize("NFKC", str(x)).replace(",", "").strip()
+                if t in ("-", "－", "―"):
+                    vals.append(0)
+                elif re.fullmatch(r"\d+(\.0)?", t):
+                    vals.append(int(float(t)))
+            if vals:
+                tables[kind].setdefault(name, vals)
+    oc.log("Excel", {k: len(v) for k, v in tables.items()})
+    return tables
 
 
 def nums(tokens):
@@ -109,14 +142,16 @@ def run():
     data = {}
     for y, page in year_pages():
         try:
-            u = breakdown_pdf(page)
+            u = breakdown_file(page)
         except oc.DataError as e:
             oc.log("skip", y, e)
             continue
         if not u:
             oc.log("内訳表なし", y, page)
             continue
-        rows = year_rows(y, parse(oc.get(u, cache="soumu_%d.pdf" % y)))
+        ext = u.rsplit(".", 1)[-1].lower()
+        b = oc.get(u, cache="soumu_%d.%s" % (y, ext))
+        rows = year_rows(y, parse_excel(b) if ext.startswith("xls") else parse(b))
         if len(rows) >= 25:
             data[y] = (rows, u, page)
     oc.check(data, "行政機関別内訳表を読めた年度がありません")
