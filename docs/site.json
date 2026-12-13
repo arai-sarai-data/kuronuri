@@ -1,0 +1,45 @@
+{
+ "repo": "arai-sarai-data/kuronuri",
+ "title": "黒塗り率ランキング",
+ "title_en": "Which Ministries Black Out the Most?",
+ "short": "黒塗り率ランキング",
+ "short_en": "Which Ministries Black Out the Most?",
+ "tagline": "情報公開請求に、どの役所がどれだけ「全部は見せない」と答えたか。総務省の調査から、不開示・部分開示・期限延長の割合を役所ごとに並べました。",
+ "tagline_en": "Freedom-of-information requests: which ministries refuse or redact the most, and which stretch the deadlines — from the government's own annual survey.",
+ "color": "#212529",
+ "hashtags": [
+  "情報公開",
+  "黒塗り",
+  "不開示"
+ ],
+ "langs": [
+  "ja",
+  "en",
+  "zh",
+  "ko",
+  "es"
+ ],
+ "search": {
+  "placeholder": "府省・機関名で検索",
+  "placeholder_en": "Search"
+ },
+ "about": {
+  "what": "総務省「行政機関情報公開法の施行の状況について」（毎年度）の行政機関別の開示決定等の件数から、全部開示・部分開示・不開示の割合と、決定期限の延長の割合を計算します。",
+  "method": "黒塗り率＝（部分開示＋不開示）÷ 開示決定等の件数。不開示率＝不開示 ÷ 開示決定等の件数。延長率＝期限を延長した件数 ÷ 開示決定等の件数。",
+  "notes": [
+   "不開示には『文書が存在しない』も含まれます（表に内訳を示します）。",
+   "請求の中身は役所ごとに大きく違います（法務省の登記関係など）。単純比較には注意が必要です。",
+   "数字は総務省の調査結果のとおりです。"
+  ]
+ },
+ "contact": "arai-sarai-data@proton.me",
+ "title_zh": "涂黑率排行榜",
+ "tagline_zh": "对于信息公开请求，哪个政府机关拒绝或涂黑最多？根据总务省年度调查按机关排列。",
+ "short_zh": "涂黑率排行榜",
+ "title_ko": "먹칠 비율 랭킹",
+ "tagline_ko": "정보공개 청구에 어느 부처가 가장 많이 거부·부분 공개했는지, 총무성 조사로 부처별로 정리했습니다.",
+ "short_ko": "먹칠 비율 랭킹",
+ "title_es": "Ranking de tachaduras",
+ "tagline_es": "Qué ministerios rechazan o censuran más las solicitudes de acceso a la información, según la encuesta anual del gobierno.",
+ "short_es": "Ranking de tachaduras"
+}
